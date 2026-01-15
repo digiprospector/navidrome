@@ -47,6 +47,7 @@ const Player = () => {
     /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
       navigator.userAgent,
     )
+  const lastStateSaveTime = React.useRef(0)
 
   const { authenticated } = useAuthState()
   const visible = authenticated && playerState.queue.length > 0
@@ -189,8 +190,40 @@ const Player = () => {
         info.trackId && subsonic.scrobble(info.trackId, startTime)
         setScrobbled(true)
       }
+
+      // Save playlist state periodically (every 5 seconds)
+      if (playerState.currentPlaylistId) {
+        const now = Date.now()
+        if (now - lastStateSaveTime.current >= 5000) {
+          lastStateSaveTime.current = now
+          const currentIndex = playerState.queue.findIndex(
+            (item) => item.uuid === info.uuid,
+          )
+          if (currentIndex >= 0) {
+            dataProvider
+              .update('playlist', {
+                id: `${playerState.currentPlaylistId}/state`,
+                data: {
+                  currentIndex,
+                  position: Math.floor(info.currentTime),
+                  playMode: playerState.mode || 'order',
+                },
+              })
+              .catch((err) =>
+                console.error('Failed to save playlist state:', err),
+              )
+          }
+        }
+      }
     },
-    [startTime, scrobbled, nextSong, preloaded],
+    [
+      startTime,
+      scrobbled,
+      nextSong,
+      preloaded,
+      playerState,
+      dataProvider,
+    ],
   )
 
   const onAudioVolumeChange = useCallback(

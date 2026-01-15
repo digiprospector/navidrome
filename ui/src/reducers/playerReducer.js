@@ -10,6 +10,8 @@ import {
   PLAYER_SET_VOLUME,
   PLAYER_SYNC_QUEUE,
   PLAYER_SET_MODE,
+  PLAYER_SET_PLAYLIST,
+  PLAYER_LOAD_PLAYLIST_STATE,
 } from '../actions'
 import config from '../config'
 
@@ -19,6 +21,8 @@ const initialState = {
   clear: false,
   volume: config.defaultUIVolume / 100,
   savedPlayIndex: 0,
+  currentPlaylistId: null,
+  playlistStates: {},
 }
 
 const pad = (value) => {
@@ -186,6 +190,24 @@ const reduceMode = (state, { data: { mode } }) => {
   }
 }
 
+const reduceSetPlaylist = (state, { data: { playlistId } }) => {
+  return {
+    ...state,
+    currentPlaylistId: playlistId,
+  }
+}
+
+const reduceLoadPlaylistState = (state, { data: { playlistId, state: plState } }) => {
+  return {
+    ...state,
+    currentPlaylistId: playlistId,
+    playlistStates: {
+      ...state.playlistStates,
+      [playlistId]: plState,
+    },
+  }
+}
+
 export const playerReducer = (previousState = initialState, payload) => {
   const { type } = payload
   switch (type) {
@@ -207,6 +229,10 @@ export const playerReducer = (previousState = initialState, payload) => {
       return reduceCurrent(previousState, payload)
     case PLAYER_SET_MODE:
       return reduceMode(previousState, payload)
+    case PLAYER_SET_PLAYLIST:
+      return reduceSetPlaylist(previousState, payload)
+    case PLAYER_LOAD_PLAYLIST_STATE:
+      return reduceLoadPlaylistState(previousState, payload)
     default:
       return previousState
   }

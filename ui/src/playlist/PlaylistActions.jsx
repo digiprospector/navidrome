@@ -24,6 +24,9 @@ import {
   openDownloadMenu,
   DOWNLOAD_MENU_PLAY,
   openShareMenu,
+  setCurrentPlaylist,
+  loadPlaylistState,
+  setPlayMode,
 } from '../actions'
 import { M3U_MIME_TYPE, REST_URL } from '../consts'
 import PropTypes from 'prop-types'
@@ -71,8 +74,71 @@ const PlaylistActions = ({ className, ids, data, record, ...rest }) => {
   )
 
   const handlePlay = React.useCallback(() => {
-    getAllSongsAndDispatch(playTracks)
-  }, [getAllSongsAndDispatch])
+    // First, fetch playlist state from server
+    dataProvider
+      .getOne('playlist', { id: `${record.id}/state` })
+      .then((stateRes) => {
+        const state = stateRes.data || {
+          currentIndex: 0,
+          position: 0,
+          playMode: 'order',
+        }
+
+        // Load playlist state into Redux
+        dispatch(loadPlaylistState(record.id, state))
+        dispatch(setCurrentPlaylist(record.id))
+
+        // Get all songs and play
+        if (ids?.length === record.songCount) {
+          const trackIds = Object.keys(data)
+          const selectedId =
+            state.currentIndex < trackIds.length
+              ? trackIds[state.currentIndex]
+              : trackIds[0]
+          dispatch(playTracks(data, ids, selectedId))
+          if (state.playMode) {
+            dispatch(setPlayMode(state.playMode))
+          }
+        } else {
+          dataProvider
+            .getList('playlistTrack', {
+              pagination: { page: 1, perPage: 0 },
+              sort: { field: 'id', order: 'ASC' },
+              filter: { playlist_id: record.id },
+            })
+            .then((res) => {
+              const trackData = res.data.reduce(
+                (acc, curr) => ({ ...acc, [curr.id]: curr }),
+                {},
+              )
+              const trackIds = Object.keys(trackData)
+              const selectedId =
+                state.currentIndex < trackIds.length
+                  ? trackIds[state.currentIndex]
+                  : trackIds[0]
+              dispatch(playTracks(trackData, null, selectedId))
+              if (state.playMode) {
+                dispatch(setPlayMode(state.playMode))
+              }
+            })
+            .catch(() => {
+              notify('ra.page.error', 'warning')
+            })
+        }
+      })
+      .catch(() => {
+        // If state fetch fails, fall back to default behavior
+        getAllSongsAndDispatch(playTracks)
+      })
+  }, [
+    dataProvider,
+    dispatch,
+    record,
+    data,
+    ids,
+    notify,
+    getAllSongsAndDispatch,
+  ])
 
   const handlePlayNext = React.useCallback(() => {
     getAllSongsAndDispatch(playNext)

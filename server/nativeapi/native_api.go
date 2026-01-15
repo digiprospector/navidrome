@@ -76,6 +76,7 @@ func (api *Router) routes() http.Handler {
 
 		api.addPlaylistRoute(r)
 		api.addPlaylistTrackRoute(r)
+		api.addPlaylistStateRoute(r)
 		api.addSongPlaylistsRoute(r)
 		api.addQueueRoute(r)
 		api.addMissingFilesRoute(r)
@@ -173,6 +174,13 @@ func (api *Router) addPlaylistTrackRoute(r chi.Router) {
 func (api *Router) addSongPlaylistsRoute(r chi.Router) {
 	r.With(server.URLParamsMiddleware).Get("/song/{id}/playlists", func(w http.ResponseWriter, r *http.Request) {
 		getSongPlaylists(api.ds)(w, r)
+	})
+}
+
+func (api *Router) addPlaylistStateRoute(r chi.Router) {
+	r.Route("/playlist/{playlistId}/state", func(r chi.Router) {
+		r.Get("/", getPlaylistState(api.ds))
+		r.Put("/", savePlaylistState(api.ds))
 	})
 }
 

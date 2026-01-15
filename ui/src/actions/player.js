@@ -7,6 +7,8 @@ export const PLAYER_PLAY_TRACKS = 'PLAYER_PLAY_TRACKS'
 export const PLAYER_CURRENT = 'PLAYER_CURRENT'
 export const PLAYER_SET_VOLUME = 'PLAYER_SET_VOLUME'
 export const PLAYER_SET_MODE = 'PLAYER_SET_MODE'
+export const PLAYER_SET_PLAYLIST = 'PLAYER_SET_PLAYLIST'
+export const PLAYER_LOAD_PLAYLIST_STATE = 'PLAYER_LOAD_PLAYLIST_STATE'
 
 export const setTrack = (data) => ({
   type: PLAYER_SET_TRACK,
@@ -101,4 +103,14 @@ export const setVolume = (volume) => ({
 export const setPlayMode = (mode) => ({
   type: PLAYER_SET_MODE,
   data: { mode },
+})
+
+export const setCurrentPlaylist = (playlistId) => ({
+  type: PLAYER_SET_PLAYLIST,
+  data: { playlistId },
+})
+
+export const loadPlaylistState = (playlistId, state) => ({
+  type: PLAYER_LOAD_PLAYLIST_STATE,
+  data: { playlistId, state },
 })

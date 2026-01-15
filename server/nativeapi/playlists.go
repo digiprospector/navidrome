@@ -242,3 +242,64 @@ func getSongPlaylists(ds model.DataStore) http.HandlerFunc {
 		_, _ = w.Write(data)
 	}
 }
+
+func getPlaylistState(ds model.DataStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		playlistId := chi.URLParam(r, "playlistId")
+		userId := log.UserIdFrom(ctx)
+
+		state, err := ds.PlaylistState(ctx).Get(userId, playlistId)
+		if errors.Is(err, model.ErrNotFound) {
+			// Return default state if none exists
+			state = &model.PlaylistState{
+				UserID:       userId,
+				PlaylistID:   playlistId,
+				CurrentIndex: 0,
+				Position:     0,
+				PlayMode:     "order",
+			}
+		} else if err != nil {
+			log.Error(ctx, "Error retrieving playlist state", "playlistId", playlistId, err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(state); err != nil {
+			log.Error(ctx, "Error encoding playlist state", err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	}
+}
+
+func savePlaylistState(ds model.DataStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		playlistId := chi.URLParam(r, "playlistId")
+		userId := log.UserIdFrom(ctx)
+
+		var state model.PlaylistState
+		if err := json.NewDecoder(r.Body).Decode(&state); err != nil {
+			log.Error(ctx, "Error decoding playlist state", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		// Override user and playlist IDs from URL/context for security
+		state.UserID = userId
+		state.PlaylistID = playlistId
+
+		if err := ds.PlaylistState(ctx).Store(&state); err != nil {
+			log.Error(ctx, "Error saving playlist state", "playlistId", playlistId, err)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		if err := json.NewEncoder(w).Encode(state); err != nil {
+			log.Error(ctx, "Error encoding playlist state", err)
+		}
+	}
+}
